@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { getTopFields } from "../../lib/tauri";
 import type { FieldValueCount } from "../../types/cloudtrail";
+import { useResizableWidth } from "../../lib/useResizableWidth";
+import { ResizeHandle } from "../layout/ResizeHandle";
 
 interface FilterSection {
   field: string;
@@ -21,6 +23,13 @@ const FILTER_SECTIONS: FilterSection[] = [
 
 type FilterMode = "include" | "exclude";
 
+/** Values fetched per field — the per-IPC-call ceiling the backend enforces. */
+const MAX_VALUES = 500;
+/** Above this many values a section gets a search box. */
+const SEARCH_THRESHOLD = 10;
+/** Max height of one section's value list before it scrolls on its own. */
+const SECTION_MAX_HEIGHT = 280;
+
 interface ActiveFilter {
   value: string;
   mode: FilterMode;
@@ -38,7 +47,11 @@ interface Props {
 export function FilterPanel({ onFilterChange, onUserSelect, query }: Props) {
   const [sections, setSections] = useState<Record<string, FieldValueCount[]>>({});
   const [filters, setFilters] = useState<Record<string, ActiveFilter | null>>({});
+  const { width, setWidth, reset } = useResizableWidth(
+    "trailinspector_filter_panel_width", 200, 160, 900,
+  );
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [search, setSearch] = useState<Record<string, string>>({});
   const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Reload field value counts whenever the active query changes (debounced 300ms)
@@ -49,7 +62,7 @@ export function FilterPanel({ onFilterChange, onUserSelect, query }: Props) {
       await Promise.all(
         FILTER_SECTIONS.map(async ({ field }) => {
           try {
-            results[field] = await getTopFields(field, query || undefined, 20);
+            results[field] = await getTopFields(field, query || undefined, MAX_VALUES);
           } catch {
             results[field] = [];
           }
@@ -115,11 +128,12 @@ export function FilterPanel({ onFilterChange, onUserSelect, query }: Props) {
   const hasAnyActive = Object.values(filters).some((f) => f !== null);
 
   return (
+    <div className="h-full flex-shrink-0" style={{ position: "relative", width, minWidth: width }}>
+    <ResizeHandle edge="right" width={width} onResize={setWidth} onReset={reset} />
     <div
       className="flex flex-col h-full overflow-y-auto"
       style={{
-        width: 200,
-        minWidth: 200,
+        width: "100%",
         background: "var(--bg-secondary)",
         borderRight: "1px solid var(--border)",
       }}
@@ -152,10 +166,16 @@ export function FilterPanel({ onFilterChange, onUserSelect, query }: Props) {
 
         // Always keep the active filter value visible so the user can click to uncheck it,
         // even if it drops out of the query-scoped top-N (e.g. after an exclude filter).
-        const values =
+        const allValues =
           activeFilter && !rawValues.some((v) => v.value === activeFilter.value)
             ? [{ value: activeFilter.value, count: 0 }, ...rawValues]
             : rawValues;
+        const term = (search[field] ?? "").trim().toLowerCase();
+        const values = term
+          ? allValues.filter((v) => v.value.toLowerCase().includes(term) || v.value === activeFilter?.value)
+          : allValues;
+        const showSearch = rawValues.length > SEARCH_THRESHOLD;
+        const capped = rawValues.length >= MAX_VALUES;
 
         return (
           <div key={field} style={{ borderBottom: "1px solid var(--border)" }}>
@@ -183,15 +203,40 @@ export function FilterPanel({ onFilterChange, onUserSelect, query }: Props) {
                   </span>
                 )}
               </span>
-              <span style={{ color: "var(--text-secondary)" }}>{isCollapsed ? "▶" : "▼"}</span>
+              <span style={{ color: "var(--text-secondary)" }}>
+                {rawValues.length > 0 && (
+                  <span style={{ fontSize: 10, marginRight: 6 }}>
+                    {rawValues.length}{capped ? "+" : ""}
+                  </span>
+                )}
+                {isCollapsed ? "▶" : "▼"}
+              </span>
             </button>
 
             {/* Values */}
             {!isCollapsed && (
               <div className="pb-1">
+                {showSearch && (
+                  <div className="px-3 pb-1">
+                    <input
+                      type="search"
+                      value={search[field] ?? ""}
+                      onChange={(e) => setSearch((prev) => ({ ...prev, [field]: e.target.value }))}
+                      placeholder={`Search ${rawValues.length}${capped ? "+" : ""} values…`}
+                      className="w-full text-xs rounded px-2 py-1"
+                      style={{
+                        background: "var(--bg-primary)",
+                        border: "1px solid var(--border)",
+                        color: "var(--text-primary)",
+                        outline: "none",
+                      }}
+                    />
+                  </div>
+                )}
+                <div style={{ maxHeight: SECTION_MAX_HEIGHT, overflowY: "auto" }}>
                 {values.length === 0 ? (
                   <div className="px-3 py-1 text-xs" style={{ color: "var(--text-secondary)" }}>
-                    No values
+                    {term ? "No matches" : "No values"}
                   </div>
                 ) : (
                   values.map(({ value, count }) => {
@@ -290,11 +335,13 @@ export function FilterPanel({ onFilterChange, onUserSelect, query }: Props) {
                     );
                   })
                 )}
+                </div>
               </div>
             )}
           </div>
         );
       })}
+    </div>
     </div>
   );
 }

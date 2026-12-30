@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { getSessionDetail, getSessionAlerts, getRecordById } from "../../lib/tauri";
 import type { SessionDetail as SessionDetailType, SessionEvent, AlertStub, Severity, RecordDetail } from "../../types/cloudtrail";
-import { EventDetail } from "../results/EventDetail";
+import { EventDetail, EVENT_DETAIL_WIDTH_KEY, EVENT_DETAIL_DEFAULT_WIDTH } from "../results/EventDetail";
 
 const SEV_COLOR: Record<Severity, string> = {
   critical: "#d41f1f", high: "#c96d16", medium: "#f8be34", low: "#3c95d1", info: "#65a637",
@@ -277,7 +277,7 @@ export function SessionDetail({ sessionId, onClose }: Props) {
       {/* ── Right: event detail panel ──────────────────────────────────────── */}
       {selectedEventId !== null && (
         recordLoading ? (
-          <div style={{ width: 420, flexShrink: 0, borderLeft: "1px solid var(--border)", background: "var(--bg-secondary)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-secondary)", fontSize: 12 }}>
+          <div style={{ width: Number(localStorage.getItem(EVENT_DETAIL_WIDTH_KEY)) || EVENT_DETAIL_DEFAULT_WIDTH, flexShrink: 0, borderLeft: "1px solid var(--border)", background: "var(--bg-secondary)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-secondary)", fontSize: 12 }}>
             Loading…
           </div>
         ) : selectedRecord ? (

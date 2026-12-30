@@ -26,7 +26,22 @@
   --sev-medium: #f8be34;
   --sev-low: #3c95d1;
   --sev-info: #65a637;
+
+  /* Raw JSON syntax colors */
+  --json-key: #7cc4f5;
+  --json-string: #e3a76f;
+  --json-number: #b5d88a;
+  --json-bool: #c792ea;
+  --json-null: #8a8f98;
+  --json-punct: #8a8f98;
 }
+
+.json-view .json-key { color: var(--json-key); }
+.json-view .json-string { color: var(--json-string); }
+.json-view .json-number { color: var(--json-number); }
+.json-view .json-bool { color: var(--json-bool); }
+.json-view .json-null { color: var(--json-null); font-style: italic; }
+.json-view .json-punct { color: var(--json-punct); }
 
 * {
   box-sizing: border-box;

@@ -1,6 +1,12 @@
 import { useState, useEffect } from "react";
 import type { RecordRow, RecordDetail, IpInfo } from "../../types/cloudtrail";
 import { lookupIp, getRecordById } from "../../lib/tauri";
+import { useResizableWidth } from "../../lib/useResizableWidth";
+import { ResizeHandle } from "../layout/ResizeHandle";
+import { JsonView } from "./JsonView";
+
+export const EVENT_DETAIL_WIDTH_KEY = "trailinspector_event_detail_width";
+export const EVENT_DETAIL_DEFAULT_WIDTH = 420;
 
 function countryFlag(code?: string): string {
   if (!code || code.length !== 2) return "";
@@ -17,6 +23,9 @@ interface Props {
 export function EventDetail({ record, onClose }: Props) {
   const [geoInfo, setGeoInfo] = useState<IpInfo | null>(null);
   const [detail, setDetail] = useState<RecordDetail | null>(null);
+  const { width, setWidth, reset } = useResizableWidth(
+    EVENT_DETAIL_WIDTH_KEY, EVENT_DETAIL_DEFAULT_WIDTH, 280, 1400,
+  );
 
   useEffect(() => {
     setGeoInfo(null);
@@ -49,12 +58,14 @@ export function EventDetail({ record, onClose }: Props) {
     <div
       className="flex flex-col"
       style={{
-        width: 420,
-        minWidth: 420,
+        position: 'relative',
+        width,
+        minWidth: width,
         background: 'var(--bg-secondary)',
         borderLeft: '1px solid var(--border)',
       }}
     >
+      <ResizeHandle edge="left" width={width} onResize={setWidth} onReset={reset} />
       {/* Header */}
       <div
         className="flex items-center justify-between px-3 flex-shrink-0"
@@ -87,16 +98,16 @@ export function EventDetail({ record, onClose }: Props) {
       <div className="flex-1 overflow-auto p-3">
         <p className="text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>Raw Event</p>
         <pre
-          className="text-xs rounded p-2 overflow-auto"
+          className="json-view text-xs rounded p-2 overflow-auto"
           style={{
             background: 'var(--bg-primary)',
             border: '1px solid var(--border)',
             color: 'var(--text-primary)',
             whiteSpace: 'pre-wrap',
-            wordBreak: 'break-all',
+            overflowWrap: 'anywhere',
           }}
         >
-          {detail ? JSON.stringify(detail.raw, null, 2) : "Loading…"}
+          {detail ? <JsonView value={detail.raw} /> : "Loading…"}
         </pre>
       </div>
     </div>
